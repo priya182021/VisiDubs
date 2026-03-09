@@ -60,6 +60,8 @@ export default function StudioPage({ user, onLogout }) {
   const [saving, setSaving] = useState(false);
   const [voiceLoading, setVoiceLoading] = useState(false);
   const [lipsyncLoading, setLipsyncLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportStatus, setExportStatus] = useState("SRT export ready.");
 
   const loadStudioData = async () => {
     setLoading(true);
@@ -186,7 +188,10 @@ export default function StudioPage({ user, onLogout }) {
   };
 
   const handleExportSrt = async () => {
+    setExporting(true);
+    setExportStatus("Preparing export...");
     try {
+      console.info("CineGlot export: requesting SRT", project.id);
       const blob = await downloadTranslatedSrt(project.id);
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -196,9 +201,14 @@ export default function StudioPage({ user, onLogout }) {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
+      setExportStatus("SRT downloaded.");
       toast.success("Translated SRT downloaded.");
     } catch (error) {
+      console.error("CineGlot export failed", error);
+      setExportStatus("Export failed.");
       toast.error(error.response?.data?.detail || "Unable to export SRT.");
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -280,22 +290,18 @@ export default function StudioPage({ user, onLogout }) {
       </aside>
 
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden" data-testid="studio-main-area">
-        <header className="studio-glass flex h-16 flex-wrap items-center justify-between gap-4 border-b border-border px-4 py-3 sm:px-5" data-testid="studio-toolbar">
+        <header className="studio-glass grid min-h-[76px] grid-cols-1 gap-3 border-b border-border px-4 py-3 sm:px-5 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center" data-testid="studio-toolbar">
           <div className="min-w-0">
             <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground" data-testid="studio-toolbar-kicker">Localization studio</p>
             <h2 className="truncate text-2xl font-semibold tracking-tight" data-testid="studio-toolbar-title">{project.title}</h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 xl:justify-end">
             <StatusPill label="Source" value={project.source_language} testId="studio-toolbar-source-pill" />
             <StatusPill label="Target" value={targetLanguage} testId="studio-toolbar-target-pill" />
             <Button variant="ghost" className="rounded-full xl:hidden" onClick={() => navigate("/dashboard")} data-testid="studio-toolbar-back-button-mobile">
               <ArrowLeft className="h-4 w-4" />
               Library
-            </Button>
-            <Button variant="ghost" className="rounded-full" onClick={handleExportSrt} data-testid="studio-export-srt-button">
-              <Download className="h-4 w-4" />
-              Export SRT
             </Button>
           </div>
         </header>
@@ -367,6 +373,15 @@ export default function StudioPage({ user, onLogout }) {
                         <Button className="w-full rounded-2xl" onClick={handleTranslateAll} disabled={translating} data-testid="studio-translate-all-button">
                           <Languages className="h-4 w-4" />
                           {translating ? "Translating..." : "Translate all segments"}
+                        </Button>
+
+                        <div className="rounded-2xl border border-border bg-secondary/30 px-4 py-3 text-sm text-muted-foreground" data-testid="studio-export-status-pill">
+                          {exportStatus}
+                        </div>
+
+                        <Button variant="outline" className="w-full rounded-2xl" onClick={handleExportSrt} disabled={exporting} data-testid="studio-export-srt-button">
+                          <Download className="h-4 w-4" />
+                          {exporting ? "Exporting..." : "Export translated SRT"}
                         </Button>
                       </CardContent>
                     </Card>
